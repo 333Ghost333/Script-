@@ -2543,74 +2543,49 @@ local menuWidth = math.max(280, math.min(desiredWidth, viewportSize.X - 20))
 local menuHeight = math.max(260, math.min(desiredHeight, viewportSize.Y - 20))
 local responsiveWindowSize = UDim2.fromOffset(menuWidth, menuHeight)
 
-local MacLib = loadstring(game:HttpGet("https://github.com/biggaboy212/Maclib/releases/latest/download/maclib.txt"))()
--- Запоминаем интерфейсы до создания MacLib, чтобы найти именно новое окно.
-local _beforeMacLib = {}
-for _, child in ipairs(localPlayer:WaitForChild("PlayerGui"):GetChildren()) do
-    _beforeMacLib[child] = true
-end
-
-local Window = MacLib:Window({
-    Title = "ESP_Aim_V28",
-    Subtitle = "RPG Game Systems",
-    Size = responsiveWindowSize,
-    -- Встроенное перетаскивание отключаем: ниже добавлено перетаскивание
-    -- захватом заголовка, без отдельной кнопки.
-    DragStyle = 1,
-    DisabledWindowControls = {},
-    ShowUserInfo = true,
-    Keybind = CONFIG.MenuKey,
-    AcrylicBlur = true,
-})
-
--- Find the MacLib UI synchronously. No polling/wait loop: the menu and its
--- controls are built in the same execution pass, avoiding a delayed second UI.
+-- Native Roblox UI replacement for the external MacLib loader.
 local _playerGui = localPlayer:WaitForChild("PlayerGui")
-local _macLibGui, _titleLabel, _windowRoot, _header
-for _, obj in ipairs(_playerGui:GetDescendants()) do
-    if (obj:IsA("TextLabel") or obj:IsA("TextButton"))
-        and string.find(string.lower(obj.Text), "esp_aim_v28", 1, true) then
-        _titleLabel = obj
-        local node = obj
-        while node and node ~= _playerGui do
-            if node:IsA("ScreenGui") then _macLibGui = node; break end
-            node = node.Parent
-        end
-        break
-    end
-end
-local function _findWindowRoot(gui)
-    if not gui then return nil end
-    local best, bestArea = nil, 0
-    for _, obj in ipairs(gui:GetDescendants()) do
-        if obj:IsA("Frame") and obj.Visible then
-            local area = obj.AbsoluteSize.X * obj.AbsoluteSize.Y
-            if area > bestArea then best, bestArea = obj, area end
-        end
-    end
-    return best
-end
-_windowRoot = _findWindowRoot(_macLibGui)
-if _titleLabel and _windowRoot then
-    local node = _titleLabel.Parent
-    while node and node ~= _windowRoot do
-        if node:IsA("GuiObject") and node.AbsoluteSize.X >= math.max(180, _windowRoot.AbsoluteSize.X * 0.45)
-            and node.AbsoluteSize.Y >= 28 and node.AbsoluteSize.Y <= 120 then
-            _header = node; break
-        end
-        node = node.Parent
-    end
-end
-if not _header and _windowRoot then
-    for _, obj in ipairs(_windowRoot:GetDescendants()) do
-        if obj:IsA("GuiObject") and obj.AbsoluteSize.X >= _windowRoot.AbsoluteSize.X * 0.55
-            and obj.AbsoluteSize.Y >= 28 and obj.AbsoluteSize.Y <= 100
-            and obj.AbsolutePosition.Y <= _windowRoot.AbsolutePosition.Y + 110 then
-            _header = obj; break
-        end
-    end
-end
-
+local _macLibGui = screenGui
+_macLibGui.Name = "ESP_Aim_V28_NativeUI"
+local _windowRoot = Instance.new("Frame")
+_windowRoot.Name = "MainWindow"
+_windowRoot.Size = responsiveWindowSize
+_windowRoot.Position = UDim2.new(0.5, -menuWidth/2, 0.5, -menuHeight/2)
+_windowRoot.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+_windowRoot.BorderSizePixel = 0
+_windowRoot.Parent = screenGui
+Instance.new("UICorner", _windowRoot).CornerRadius = UDim.new(0, 12)
+local _rootStroke = Instance.new("UIStroke", _windowRoot)
+_rootStroke.Color = Color3.fromRGB(105, 82, 190)
+_rootStroke.Transparency = 0.25
+local _header = Instance.new("Frame")
+_header.Name = "Header"
+_header.Size = UDim2.new(1, 0, 0, 48)
+_header.BackgroundColor3 = Color3.fromRGB(34, 32, 48)
+_header.BorderSizePixel = 0
+_header.Parent = _windowRoot
+Instance.new("UICorner", _header).CornerRadius = UDim.new(0, 12)
+local _titleLabel = Instance.new("TextLabel")
+_titleLabel.Name = "Title"
+_titleLabel.BackgroundTransparency = 1
+_titleLabel.Position = UDim2.fromOffset(16, 0)
+_titleLabel.Size = UDim2.new(1, -150, 1, 0)
+_titleLabel.Font = Enum.Font.GothamBold
+_titleLabel.Text = "ESP_Aim_V28"
+_titleLabel.TextColor3 = Color3.new(1,1,1)
+_titleLabel.TextSize = 17
+_titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+_titleLabel.Parent = _header
+local _subtitle = Instance.new("TextLabel")
+_subtitle.BackgroundTransparency = 1
+_subtitle.AnchorPoint = Vector2.new(1, 0)
+_subtitle.Position = UDim2.new(1, -92, 0, 0)
+_subtitle.Size = UDim2.fromOffset(130, 48)
+_subtitle.Font = Enum.Font.Gotham
+_subtitle.Text = "RPG Game Systems"
+_subtitle.TextColor3 = Color3.fromRGB(165,160,180)
+_subtitle.TextSize = 10
+_subtitle.Parent = _header
 local _dragState = {moved = false}
 local function _makeDraggable(handle, target)
     if not handle or not target then return end
@@ -2618,10 +2593,8 @@ local function _makeDraggable(handle, target)
     local dragging, startPointer, startPos = false, nil, nil
     handle.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            _dragState.moved = false
-            startPointer = Vector2.new(input.Position.X, input.Position.Y)
-            startPos = target.Position
+            dragging = true; _dragState.moved = false
+            startPointer = Vector2.new(input.Position.X, input.Position.Y); startPos = target.Position
         end
     end)
     UserInputService.InputEnded:Connect(function(input)
@@ -2630,144 +2603,133 @@ local function _makeDraggable(handle, target)
     UserInputService.InputChanged:Connect(function(input)
         if not dragging or not target.Parent then return end
         if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        local pointer = Vector2.new(input.Position.X, input.Position.Y)
-        local delta = pointer - startPointer
+        local delta = Vector2.new(input.Position.X, input.Position.Y) - startPointer
         if delta.Magnitude > 6 then _dragState.moved = true end
         if _dragState.moved then
-            local cameraNow = workspace.CurrentCamera
-            local vp = cameraNow and cameraNow.ViewportSize or Vector2.new(800, 600)
-            local size = target.AbsoluteSize
-            local x = math.clamp(startPos.X.Offset + delta.X, 0, math.max(0, vp.X - size.X))
-            local y = math.clamp(startPos.Y.Offset + delta.Y, 0, math.max(0, vp.Y - size.Y))
-            target.Position = UDim2.fromOffset(x, y)
+            local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800,600)
+            local x = math.clamp(startPos.X.Offset + delta.X, 0, math.max(0, vp.X-target.AbsoluteSize.X))
+            local y = math.clamp(startPos.Y.Offset + delta.Y, 0, math.max(0, vp.Y-target.AbsoluteSize.Y))
+            target.Position = UDim2.fromOffset(x,y)
         end
     end)
 end
-if _header and _windowRoot then _makeDraggable(_header, _windowRoot) end
-
--- Floating purple "Меню" bubble, shown only while the main window is hidden.
-local _bubble = Instance.new("TextButton")
-_bubble.Name = "ESPMenuBubbleV28"
-_bubble.Size = UDim2.fromOffset(112, 112)
-_bubble.Position = UDim2.new(0, 28, 0.34, 0)
-_bubble.BackgroundColor3 = Color3.fromRGB(128, 78, 255)
-_bubble.BorderSizePixel = 0
-_bubble.AutoButtonColor = true
-_bubble.Active = true
-_bubble.Font = Enum.Font.GothamBold
-_bubble.TextSize = 21
-_bubble.TextColor3 = Color3.new(1, 1, 1)
-_bubble.Text = "Меню"
-_bubble.Visible = false
-_bubble.Parent = screenGui
-Instance.new("UICorner", _bubble).CornerRadius = UDim.new(1, 0)
-local _bubbleStroke = Instance.new("UIStroke")
-_bubbleStroke.Color = Color3.new(1, 1, 1)
-_bubbleStroke.Transparency = 0.65
-_bubbleStroke.Parent = _bubble
-_makeDraggable(_bubble, _bubble)
-
-local _menuHidden = false
-local function _setMenuOpen(open)
-    _menuHidden = not open
-    if _windowRoot and _windowRoot.Parent then
-        _windowRoot.Visible = open
-    elseif _macLibGui then
-        _macLibGui.Enabled = open
-    end
-    _bubble.Visible = not open
-end
-_bubble.Activated:Connect(function()
-    if not _dragState.moved then _setMenuOpen(true) end
-end)
-
--- Controls are placed in the actual MacLib header so they move with the window.
+_makeDraggable(_header, _windowRoot)
 local function _headerButton(name, text, xOffset, width)
-    local b = Instance.new("TextButton")
-    b.Name = name
-    b.AnchorPoint = Vector2.new(1, 0)
-    b.Position = UDim2.new(1, xOffset, 0, 5)
-    b.Size = UDim2.fromOffset(width, 32)
-    b.BackgroundColor3 = Color3.fromRGB(43, 43, 55)
-    b.BorderSizePixel = 0
-    b.Font = Enum.Font.GothamBold
-    b.TextSize = 18
-    b.TextColor3 = Color3.new(1, 1, 1)
-    b.Text = text
-    b.ZIndex = 100
-    b.Parent = _header or _windowRoot or screenGui
-    Instance.new("UICorner", b).CornerRadius = UDim.new(1, 0)
-    return b
+    local b=Instance.new("TextButton"); b.Name=name; b.AnchorPoint=Vector2.new(1,0)
+    b.Position=UDim2.new(1,xOffset,0,8); b.Size=UDim2.fromOffset(width,32)
+    b.BackgroundColor3=Color3.fromRGB(54,49,72); b.BorderSizePixel=0
+    b.Font=Enum.Font.GothamBold; b.TextSize=17; b.TextColor3=Color3.new(1,1,1); b.Text=text; b.Parent=_header
+    Instance.new("UICorner",b).CornerRadius=UDim.new(1,0); return b
 end
-local _minusButton = _headerButton("ESPMenuMinimizeV28", "−", -6, 34)
+local _menuHidden=false
+local _bubble
+local function _setMenuOpen(open) _menuHidden=not open; _windowRoot.Visible=open; _bubble.Visible=not open end
+_bubble=Instance.new("TextButton")
+_bubble.Name="ESPMenuBubbleV28"; _bubble.Size=UDim2.fromOffset(112,112); _bubble.Position=UDim2.new(0,28,0.34,0)
+_bubble.BackgroundColor3=Color3.fromRGB(128,78,255); _bubble.BorderSizePixel=0; _bubble.Font=Enum.Font.GothamBold
+_bubble.TextSize=21; _bubble.TextColor3=Color3.new(1,1,1); _bubble.Text="Меню"; _bubble.Visible=false; _bubble.Parent=screenGui
+Instance.new("UICorner",_bubble).CornerRadius=UDim.new(1,0); _makeDraggable(_bubble,_bubble)
+_bubble.Activated:Connect(function() if not _dragState.moved then _setMenuOpen(true) end end)
+local _minusButton=_headerButton("ESPMenuMinimizeV28","−",-6,34)
 _minusButton.Activated:Connect(function() _setMenuOpen(false) end)
-
--- RU/EN text switch for the MacLib controls and headings.
-local _locale = "EN"
-local _translations = {
-    ["Targeting"]="Наведение", ["Target Parts"]="Части цели", ["Aim Assist"]="Помощь в наведении",
-    ["Lock Target"]="Фиксация цели", ["Auto Fire"]="Автострельба", ["Wall Check"]="Проверка стен",
-    ["Show FOV Circle"]="Показывать круг FOV", ["FOV Radius"]="Радиус FOV", ["Aim Smoothness"]="Плавность наведения",
-    ["Max Aim Distance"]="Макс. дистанция", ["Fire Radius"]="Радиус стрельбы", ["Target Part"]="Часть цели",
-    ["Target Head"]="Голова", ["Target Body"]="Тело", ["Target Arms"]="Руки", ["Target Legs"]="Ноги",
-    ["Clear / Switch Target"]="Сбросить / сменить цель", ["Player ESP"]="ESP игроков", ["ESP Enabled"]="Включить ESP",
-    ["Names"]="Имена", ["Distance"]="Дистанция", ["3D Boxes"]="3D рамки", ["Highlight"]="Подсветка",
-    ["Chams"]="Подсветка сквозь стены", ["Skeleton"]="Скелет", ["Health Bar"]="Полоса здоровья",
-    ["Weapon Info"]="Информация об оружии", ["Legacy 2D Boxes"]="Старые 2D рамки", ["Loot & Range"]="Лут и радиус",
-    ["Loot ESP"]="ESP лута", ["Loot Whole Map"]="Лут на всей карте", ["Fullbright"]="Полная яркость",
-    ["ESP Max Distance"]="Дистанция ESP", ["Loot Scan Radius"]="Радиус поиска лута", ["Movement"]="Передвижение",
-    ["Fly"]="Полёт", ["Fly Speed"]="Скорость полёта", ["Noclip"]="Проходить сквозь стены",
-    ["Custom WalkSpeed"]="Своя скорость", ["WalkSpeed"]="Скорость ходьбы", ["Jump Boost"]="Усиленный прыжок",
-    ["Jump Power / Height"]="Сила / высота прыжка", ["Party & Roles"]="Группа и роли", ["Friends Are Safe"]="Друзья в безопасности",
-    ["Party Members Are Safe"]="Участники группы в безопасности", ["Detect Police By Items"]="Определять полицию по предметам",
-    ["Deep Mask Detection"]="Улучшенное распознавание масок", ["Player List"]="Список игроков", ["Extra Player"]="Дополнительно",
-    ["Spinbot"]="Спинбот", ["Spin Speed"]="Скорость вращения", ["Anti-Ragdoll"]="Анти-рэгдолл",
-    ["Auto Equip Tool"]="Автоэкипировка", ["Vehicle Handling"]="Управление транспортом", ["Vehicle Top Speed"]="Макс. скорость машины",
-    ["Boost Acceleration"]="Ускорение", ["Boost Max Speed"]="Макс. скорость ускорения", ["Vehicle Status"]="Состояние транспорта",
-    ["Reset Vehicle Speed"]="Сбросить скорость машины", ["Advanced Vehicle"]="Доп. транспорт", ["Grip Multiplier"]="Сцепление",
-    ["Rainbow Vehicle"]="Радужная машина", ["Enter / Exit Nearest Vehicle"]="Сесть / выйти из ближайшей машины",
-    ["Restore Vehicle Grip"]="Восстановить сцепление", ["Role Filters"]="Фильтры ролей", ["Police Keywords"]="Ключевые слова полиции",
-    ["Mask Keywords"]="Ключевые слова масок", ["Loot Keywords"]="Ключевые слова лута", ["Utilities & Auto Discovery"]="Инструменты и поиск",
-    ["Scan Game Objects"]="Сканировать объекты игры", ["Switch Aim Target"]="Сменить цель", ["Restore Noclip / Collisions"]="Вернуть столкновения",
-    ["UI Blur"]="Размытие меню", ["AimBot"]="Аимбот", ["Visual"]="Визуал", ["Player"]="Игрок", ["Cars"]="Машины", ["Other"]="Другое"
-}
-local _originalTexts = {}
-local function _applyLocale()
-    if not _macLibGui then return end
-    for _, obj in ipairs(_macLibGui:GetDescendants()) do
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
-            if _originalTexts[obj] == nil then _originalTexts[obj] = obj.Text end
-            local original = _originalTexts[obj]
-            if _locale == "RU" then obj.Text = _translations[original] or original else obj.Text = original end
+local _locale="EN"
+local _translations={ ["AimBot"]="Аимбот",["Visual"]="Визуал",["Player"]="Игрок",["Cars"]="Машины",["Other"]="Другое" }
+local _languageButton=_headerButton("ESPMenuLanguageV28","🌐",-46,36)
+_languageButton.Activated:Connect(function()
+    _locale=(_locale=="EN") and "RU" or "EN"
+    for _,obj in ipairs(_windowRoot:GetDescendants()) do
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+            if obj:GetAttribute("NativeOriginal") then obj.Text=obj:GetAttribute("NativeOriginal") end
+            if _locale=="RU" then obj.Text=_translations[obj.Text] or obj.Text end
         end
     end
-end
-local _languageButton = _headerButton("ESPMenuLanguageV28", "🌐", -46, 36)
-_languageButton.Activated:Connect(function()
-    _locale = (_locale == "EN") and "RU" or "EN"
-    _applyLocale()
-    _languageButton.Text = (_locale == "EN") and "🌐" or "RU"
+    _languageButton.Text=(_locale=="EN") and "🌐" or "RU"
 end)
-
--- If MacLib creates/rebuilds labels after this point, translate newly-added text too.
-if _macLibGui then
-    _macLibGui.DescendantAdded:Connect(function(obj)
-        if _locale == "RU" and (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then
-            task.defer(function()
-                if obj.Parent then
-                    local original = obj.Text
-                    _originalTexts[obj] = original
-                    obj.Text = _translations[original] or original
-                end
-            end)
+UserInputService.InputBegan:Connect(function(input,processed)
+    if not processed and input.KeyCode==CONFIG.MenuKey then _setMenuOpen(_menuHidden) end
+end)
+local _tabBar=Instance.new("Frame"); _tabBar.BackgroundTransparency=1; _tabBar.Position=UDim2.fromOffset(10,55); _tabBar.Size=UDim2.new(1,-20,0,38); _tabBar.Parent=_windowRoot
+local _tabLayout=Instance.new("UIListLayout",_tabBar); _tabLayout.FillDirection=Enum.FillDirection.Horizontal; _tabLayout.Padding=UDim.new(0,6); _tabLayout.SortOrder=Enum.SortOrder.LayoutOrder
+local _pages=Instance.new("Folder"); _pages.Name="Pages"; _pages.Parent=_windowRoot
+local _activePage
+local Window={}
+function Window:Notify(data)
+    local note=Instance.new("TextLabel"); note.BackgroundColor3=Color3.fromRGB(44,40,60); note.BorderSizePixel=0
+    note.Size=UDim2.fromOffset(300,46); note.Position=UDim2.new(1,-310,1,-56); note.Font=Enum.Font.Gotham
+    note.TextColor3=Color3.new(1,1,1); note.TextSize=12; note.TextWrapped=true
+    note.Text=(data.Title or "Info").."\n"..(data.Description or ""); note.Parent=screenGui
+    Instance.new("UICorner",note).CornerRadius=UDim.new(0,8); task.delay(data.Lifetime or 4,function() if note.Parent then note:Destroy() end end)
+end
+function Window:SetAcrylicBlurState(_) end
+function Window.onUnloaded(callback) Window._unload=callback end
+function Window:TabGroup()
+    local group={}
+    function group:Tab(info)
+        local name=info.Name
+        local tab={Name=name}
+        local btn=Instance.new("TextButton"); btn.Name="Tab_"..name; btn.Size=UDim2.fromOffset(105,34); btn.BackgroundColor3=Color3.fromRGB(48,43,65)
+        btn.BorderSizePixel=0; btn.Font=Enum.Font.GothamBold; btn.TextSize=12; btn.TextColor3=Color3.new(1,1,1); btn.Text=name; btn.Parent=_tabBar
+        local page=Instance.new("ScrollingFrame"); page.Name="Page_"..name; page.BackgroundTransparency=1; page.BorderSizePixel=0
+        page.Position=UDim2.fromOffset(10,101); page.Size=UDim2.new(1,-20,1,-111); page.ScrollBarThickness=5
+        page.CanvasSize=UDim2.new(0,0,0,0); page.Visible=false; page.Parent=_pages
+        local layout=Instance.new("UIListLayout",page); layout.Padding=UDim.new(0,8); layout.SortOrder=Enum.SortOrder.LayoutOrder
+        layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function() page.CanvasSize=UDim2.fromOffset(0,layout.AbsoluteContentSize.Y+12) end)
+        btn.Activated:Connect(function()
+            if _activePage then _activePage.Visible=false end
+            _activePage=page; page.Visible=true
+            for _,child in ipairs(_tabBar:GetChildren()) do if child:IsA("TextButton") then child.BackgroundColor3=(child==btn) and Color3.fromRGB(105,78,190) or Color3.fromRGB(48,43,65) end end
+        end)
+        function tab:Section(_)
+            local section={}
+            local card=Instance.new("Frame"); card.BackgroundColor3=Color3.fromRGB(34,32,45); card.BorderSizePixel=0
+            card.Size=UDim2.new(1,-4,0,40); card.AutomaticSize=Enum.AutomaticSize.Y; card.Parent=page
+            Instance.new("UICorner",card).CornerRadius=UDim.new(0,8)
+            local pad=Instance.new("UIPadding",card); pad.PaddingTop=UDim.new(0,8); pad.PaddingBottom=UDim.new(0,8); pad.PaddingLeft=UDim.new(0,10); pad.PaddingRight=UDim.new(0,10)
+            local lay=Instance.new("UIListLayout",card); lay.Padding=UDim.new(0,6); lay.SortOrder=Enum.SortOrder.LayoutOrder
+            local function label(text,size,bold)
+                local l=Instance.new("TextLabel"); l.BackgroundTransparency=1; l.Size=UDim2.new(1,0,0,size or 24); l.AutomaticSize=Enum.AutomaticSize.Y
+                l.Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham; l.TextSize=bold and 13 or 12; l.TextColor3=Color3.fromRGB(235,232,245)
+                l.TextXAlignment=Enum.TextXAlignment.Left; l.TextWrapped=true; l.Text=text; l.Parent=card; return l
+            end
+            function section:Header(x) label(x.Name,25,true) end
+            function section:Paragraph(x) label((x.Header and (x.Header.."\n") or "")..(x.Body or ""),nil,false) end
+            function section:Toggle(x)
+                local value=x.Default==true; local b=Instance.new("TextButton"); b.Size=UDim2.new(1,0,0,30); b.BackgroundColor3=Color3.fromRGB(47,44,60); b.BorderSizePixel=0
+                b.Font=Enum.Font.Gotham; b.TextSize=12; b.TextColor3=Color3.new(1,1,1); b.Parent=card; Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+                local function draw() b.Text=(value and "●  " or "○  ")..x.Name end; draw()
+                b.Activated:Connect(function() value=not value; draw(); if x.Callback then x.Callback(value) end end)
+            end
+            function section:Button(x)
+                local b=Instance.new("TextButton"); b.Size=UDim2.new(1,0,0,32); b.BackgroundColor3=Color3.fromRGB(82,62,140); b.BorderSizePixel=0
+                b.Font=Enum.Font.GothamBold; b.TextSize=12; b.TextColor3=Color3.new(1,1,1); b.Text=x.Name; b.Parent=card; Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+                b.Activated:Connect(function() if x.Callback then x.Callback() end end)
+            end
+            function section:Slider(x)
+                label(x.Name.."  ["..tostring(x.Default).."]",22,true)
+                local input=Instance.new("TextBox"); input.Size=UDim2.new(1,0,0,30); input.BackgroundColor3=Color3.fromRGB(47,44,60); input.BorderSizePixel=0
+                input.Font=Enum.Font.Gotham; input.TextSize=12; input.TextColor3=Color3.new(1,1,1); input.Text=tostring(x.Default); input.ClearTextOnFocus=false; input.Parent=card
+                Instance.new("UICorner",input).CornerRadius=UDim.new(0,6)
+                input.FocusLost:Connect(function() local n=tonumber(input.Text); if n then n=math.clamp(n,x.Minimum,x.Maximum); input.Text=tostring(n); if x.Callback then x.Callback(n) end else input.Text=tostring(x.Default) end end)
+            end
+            function section:Dropdown(x)
+                local idx=x.Default or 1; local b=Instance.new("TextButton"); b.Size=UDim2.new(1,0,0,30); b.BackgroundColor3=Color3.fromRGB(47,44,60); b.BorderSizePixel=0
+                b.Font=Enum.Font.Gotham; b.TextSize=12; b.TextColor3=Color3.new(1,1,1); b.Parent=card; Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+                local function draw() b.Text=x.Name..": "..tostring(x.Options[idx]) end; draw()
+                b.Activated:Connect(function() idx=idx%#x.Options+1; draw(); if x.Callback then x.Callback(x.Options[idx]) end end)
+            end
+            function section:Input(x)
+                label(x.Name,20,true); local input=Instance.new("TextBox"); input.Size=UDim2.new(1,0,0,30); input.BackgroundColor3=Color3.fromRGB(47,44,60)
+                input.BorderSizePixel=0; input.Font=Enum.Font.Gotham; input.TextSize=12; input.TextColor3=Color3.new(1,1,1); input.PlaceholderText=x.Placeholder or ""; input.ClearTextOnFocus=false; input.Parent=card
+                input.FocusLost:Connect(function() if x.Callback then x.Callback(input.Text) end end)
+            end
+            return section
         end
-    end)
+        function tab:Select() btn:Activate() end
+        return tab
+    end
+    return group
 end
 
-UserInputService.InputBegan:Connect(function(input, processed)
-    if processed then return end
-    if input.KeyCode == CONFIG.MenuKey then _setMenuOpen(_menuHidden) end
-end)
 
 local group = Window:TabGroup()
 local tabs = {
@@ -2777,6 +2739,7 @@ local tabs = {
     Cars = group:Tab({Name = "Cars", Image = "rbxassetid://10734950309"}),
     Other = group:Tab({Name = "Other", Image = "rbxassetid://10734950309"}),
 }
+
 
 local function section(tab, side, heading)
     local s = tab:Section({Side = side})
@@ -2953,6 +2916,4 @@ local v21MovementConnection = RunService.RenderStepped:Connect(function()
 end)
 
 tabs.AimBot:Select()
-MacLib:SetFolder("ESP_Aim_V28")
-MacLib:LoadAutoLoadConfig()
-print("[ESP_Aim_V28] MacLib menu loaded; titleFound=" .. tostring(_titleLabel ~= nil) .. ", rootFound=" .. tostring(_windowRoot ~= nil) .. ", headerFound=" .. tostring(_header ~= nil))
+print("[ESP_Aim_V28] Native Roblox menu loaded")
